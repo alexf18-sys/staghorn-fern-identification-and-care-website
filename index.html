@@ -437,6 +437,8 @@ section{padding:clamp(64px,10vw,136px) 0}section.nopad{padding:0}
 .has3d .pause3d.only3d:not([hidden]){display:inline-grid;place-items:center}
 @media(max-width:1100px){.pause3d{order:1;margin-left:auto}.menu{order:2;margin-left:0}}
 .see3d{padding:0 22px;margin:0 0 16px}
+.cvnote{padding:0 22px;margin:4px 0 12px}.cvpar{padding:0 22px;margin:0 0 16px;display:flex;flex-wrap:wrap;gap:10px}.dlg-body a{color:inherit}
+#cvGrid{margin-top:16px;gap:14px}
 #sw3d{margin:8px 0 4px}
 .has3d main>*{scroll-margin-top:0}
 
@@ -834,14 +836,8 @@ section{padding:clamp(64px,10vw,136px) 0}section.nopad{padding:0}
   </details>
 
   <details class="dd"><summary>Cultivars and hybrids</summary>
-    <p>Most cultivar names are unregistered trade names, and their parents are usually guessed from looks. These are the ones with real evidence:</p>
-    <ul class="plain">
-      <li><b>‘Netherlands’</b>: a compact form of the common staghorn, mass-produced in labs.</li>
-      <li><b>‘Mount Lewis’</b>: a variant of the common staghorn from Mount Lewis, Queensland (American Fern Journal 2021).</li>
-      <li><b>P. ×kitshakoodiense</b>: a man-made cross of coronarium × ridleyi from Thailand (Acta Horticulturae).</li>
-      <li><b>‘Ziesenhenne’</b>: sources disagree on whether it comes from veitchii or bifurcatum.</li>
-      <li>We found no reliable parentage for ‘Pygmy’, ‘Kitty Ann’, ‘Diversifolium’, ‘Sumbawense’, ‘Bloomingdale’ or ‘Cass Blue’.</li>
-    </ul>
+    <p>Most cultivar names are unregistered trade names, and their parents are often guessed from looks. Tap one to see what is known, what is only a guess, and how to care for it.</p>
+    <div class="grid" id="cvGrid"></div>
   </details>
 
   <details class="dd"><summary>Pots, pups and remounting</summary>
@@ -1052,28 +1048,120 @@ document.addEventListener('click',e=>{if(e.target.closest('#clearF,[data-clear]'
 /* ---------- dialog ---------- */
 const dlg=$('#dlg');
 let cur=null,pushed=false;
+const dlgX=label=>`<button class="x" type="button" id="dlgX" aria-label="${label}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>`;
+const gallery=ps=>ps.length?`<div class="gallery" id="gal" tabindex="0" aria-label="Photos">${ps.map(p=>`<figure><img src="${esc(p.f)}" alt="${esc(p.alt)}" loading="lazy"><figcaption>${esc(p.c)}</figcaption></figure>`).join('')}</div>${ps.length>1?`<div class="gnav"><button class="btn" type="button" data-g="-1">Previous photo</button><button class="btn" type="button" data-g="1">Next photo</button></div>`:''}`:'';
+const fc=l=>`${l[0].toLocaleString()}–${l[1].toLocaleString()} fc (${Math.round(l[0]*10.76/1000)}k–${Math.round(l[1]*10.76/1000)}k lux)`;
 function openSp(id,fromHash){
  const s=S.find(x=>x.id===id);if(!s)return;
  const wasOpen=dlg.open;cur=id;const i=S.indexOf(s),pv=S[(i+S.length-1)%S.length],nx=S[(i+1)%S.length];
  const ps=PH[id]||[];const l=LIGHT[s.light];
- $('#dlgIn').innerHTML=`<div class="dlg-head"><div><h2 id="dlgTitle">${s.common}</h2><i>Platycerium ${s.id}</i> · ${esc(s.origin)}</div><button class="x" type="button" id="dlgX" aria-label="Close species page"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
- ${ps.length?`<div class="gallery" id="gal" tabindex="0" aria-label="Photos">${ps.map((p,i)=>`<figure><img src="${esc(p.f)}" alt="${esc(s.common)} photo ${i+1}" loading="lazy"><figcaption>${esc(p.c)}</figcaption></figure>`).join('')}</div>${ps.length>1?`<div class="gnav"><button class="btn" type="button" data-g="-1">Previous photo</button><button class="btn" type="button" data-g="1">Next photo</button></div>`:''}`:''}
+ $('#dlgIn').innerHTML=`<div class="dlg-head"><div><h2 id="dlgTitle">${s.common}</h2><i>Platycerium ${s.id}</i> · ${esc(s.origin)}</div>${dlgX('Close species page')}</div>
+ ${gallery(ps.map((p,i)=>({f:p.f,alt:s.common+' photo '+(i+1),c:p.c})))}
  <div class="dlg-body"><div><h3>How to recognise it</h3><ul>${s.look.map(x=>`<li>${x}</li>`).join('')}</ul><h3>Care notes</h3><p>${s.care}</p><h3>Where it lives</h3><p>${esc(s.habitat)}. Group: ${GRP[s.grp]}.</p>${s.deep?`<h3>For enthusiasts</h3><p>${s.deep}</p>`:''}</div>
- <div class="tag"><h3>Care tag</h3><dl><dt>Difficulty</dt><dd>${DIFF[s.diff]}</dd><dt>Keep above</dt><dd>${T(s.keep)}</dd><dt>Survives</dt><dd>Brief dips to ${T(s.surv)}</dd><dt>Ideal day</dt><dd>${s.keep>=62?'70–85°F (21–29°C)':'60–80°F (16–27°C)'}</dd><dt>Humidity</dt><dd>${s.hum[0]}–${s.hum[1]}%</dd><dt>Light</dt><dd>${l[0].toLocaleString()}–${l[1].toLocaleString()} fc (${Math.round(l[0]*10.76/1000)}k–${Math.round(l[1]*10.76/1000)}k lux)</dd><dt>Size</dt><dd>${s.size}</dd><dt>Pups</dt><dd>${PUPS[s.pups]}</dd><dt>Numbers</dt><dd>${s.conf===1?'Backed by a university or botanical source':'Mostly from experienced growers'}</dd></dl></div></div>
+ <div class="tag"><h3>Care tag</h3><dl><dt>Difficulty</dt><dd>${DIFF[s.diff]}</dd><dt>Keep above</dt><dd>${T(s.keep)}</dd><dt>Survives</dt><dd>Brief dips to ${T(s.surv)}</dd><dt>Ideal day</dt><dd>${s.keep>=62?'70–85°F (21–29°C)':'60–80°F (16–27°C)'}</dd><dt>Humidity</dt><dd>${s.hum[0]}–${s.hum[1]}%</dd><dt>Light</dt><dd>${fc(l)}</dd><dt>Size</dt><dd>${s.size}</dd><dt>Pups</dt><dd>${PUPS[s.pups]}</dd><dt>Numbers</dt><dd>${s.conf===1?'Backed by a university or botanical source':'Mostly from experienced growers'}</dd></dl></div></div>
  <p class="see3d only3d"><button class="btn solid" type="button" data-see3d="${s.id}">See it in 3D</button></p><nav class="dlg-foot" aria-label="Other species"><button class="btn" type="button" data-sp="${pv.id}"><span aria-hidden="true">‹</span> ${pv.common}</button><button class="btn" type="button" data-sp="${nx.id}">${nx.common} <span aria-hidden="true">›</span></button></nav>`;
+ showDlg('sp-'+id,wasOpen,fromHash);
+}
+function showDlg(hash,wasOpen,fromHash){
  if(!wasOpen)dlg.showModal();
  dlg.scrollTop=0;$('#dlgIn').scrollTop=0;
- if(!fromHash){if(wasOpen){try{history.replaceState(null,'','#sp-'+id)}catch(e){}}else{pushed=true;location.hash='sp-'+id}}
+ if(!fromHash){if(wasOpen){try{history.replaceState(null,'','#'+hash)}catch(e){}}else{pushed=true;location.hash=hash}}
  dlg.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>openSp(b.dataset.sp));
+ dlg.querySelectorAll('[data-cv]').forEach(b=>b.onclick=()=>openCv(b.dataset.cv));
  $('#dlgX').onclick=()=>dlg.close();
  dlg.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const g=$('#gal');g.scrollBy({left:g.clientWidth*.8*b.dataset.g,behavior:'smooth'})});
  const g=$('#gal');if(g)g.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();g.scrollBy({left:(e.key==='ArrowRight'?1:-1)*g.clientWidth*.8,behavior:'smooth'})}};
 }
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
-dlg.addEventListener('close',()=>{cur=null;if(location.hash.startsWith('#sp-')){if(pushed){pushed=false;history.back()}else{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}});
-document.addEventListener('click',e=>{const b=e.target.closest('.card,.match');if(b)openSp(b.dataset.id)});
-function route(){const h=location.hash.slice(1);if(h.startsWith('pb-')){if(dlg.open){pushed=false;dlg.close()}openPB(h.slice(3));return}if(h.startsWith('sp-')){const id=h.slice(3);if(id!==cur)openSp(id,true)}else if(dlg.open){pushed=false;dlg.close()}}
+dlg.addEventListener('close',()=>{cur=null;if(/^#(sp|cv)-/.test(location.hash)){if(pushed){pushed=false;history.back()}else{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}});
+document.addEventListener('click',e=>{const b=e.target.closest('.card,.match');if(b)b.dataset.cv?openCv(b.dataset.cv):openSp(b.dataset.id)});
+function route(){const h=location.hash.slice(1);if(h.startsWith('pb-')){if(dlg.open){pushed=false;dlg.close()}openPB(h.slice(3));return}if(h.startsWith('sp-')){const id=h.slice(3);if(id!==cur)openSp(id,true)}else if(h.startsWith('cv-')){if(h!==cur)openCv(h.slice(3),true)}else if(dlg.open){pushed=false;dlg.close()}}
 addEventListener('hashchange',route);
+
+/* ---------- cultivars and hybrids ----------
+   ev: 1 backed by a paper or botanical source, 2 grower or seller reports only, 3 nothing reliable found.
+   par: parent species ids (photos and links). guess: the numbers are borrowed, not measured on this plant. */
+const EV=['','Good evidence','Grower reports','Little is known'];
+const SR={
+ ncsu:['NC State Extension: Platycerium bifurcatum','https://plants.ces.ncsu.edu/plants/platycerium-bifurcatum/'],
+ lust:['Plant Lust: Platycerium bifurcatum ‘Netherlands’','https://plantlust.com/plants/4218/platycerium-bifurcatum-netherlands/'],
+ halB:['Halling: Platycerium bifurcatum and its cultivars','https://halling.com/Platyceriums/Bifurcatum.htm'],
+ halH:['Halling: Platycerium hillii','https://halling.com/Platyceriums/Hillii.htm'],
+ halW:['Halling: Platycerium willinckii','https://www.halling.com/Platyceriums/Willinckii.htm'],
+ halL:['Halling: Platycerium Mt. Lewis','https://halling.com/Platyceriums/MtLewis.htm'],
+ halK:['Halling: Platycerium Mt. Kitshakood','https://halling.com/Platyceriums/MtKitshakood.htm'],
+ afj:['American Fern Journal 2021: the Mount Lewis variant','https://bioone.org/journals/american-fern-journal/volume-111/issue-1/0002-8444-111.1.24/The-Platycerium-Variant-from-Mount-Lewis-Australia/10.1640/0002-8444-111.1.24.short'],
+ klu:['Klugro Nursery: ‘Mount Lewis’','https://www.klugro.co.za/products/platycerium-willinckii-mount-lewis/'],
+ acta:['Acta Horticulturae: Platycerium ×kitshakoodiense','https://www.actahort.org/books/1025/1025_11.htm'],
+ kewK:['Kew, Plants of the World Online: Platycerium ×kitshakoodiense','https://powo.science.kew.org/taxon/77353832-1'],
+ orch:['Orchid Botanics: ‘Mt Kitshakood’','https://www.orchidbotanics.co.uk/product-page/platycerium-sp-mt-kitshakood'],
+ zie:['Grower’s blog: ‘Ziesenhenne’','http://staghornfern-ziesenhenne.blogspot.com/'],
+ kewS:['Kew, Plants of the World Online: sumbawense','https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:17236110-1'],
+ fshs:['Florida State Horticultural Society, 1961','https://journals.flvc.org/fshs/article/download/101058/97002'],
+ vail:['Platycerium Hobbyist’s Handbook (Roy Vail, 1984)','https://openlibrary.org/books/OL2874844M/Platycerium_hobbyist\'s_handbook']
+};
+const CV=[
+{id:'netherlands',name:'‘Netherlands’',sci:'Platycerium bifurcatum ‘Netherlands’',kind:'Selection of the common staghorn',ev:2,par:['bifurcatum'],
+ look:['Grey-green, lobed antler fronds','Sold as a more compact, tidier plant than the wild form','Antler tips turn down. One long-time grower says many online photos are mislabelled because the tips do not'],
+ from:'Mass-produced by nurseries and one of the most common staghorns in shops. We found no record of who first selected it, or when.',
+ care:'Care for it exactly like the common staghorn. One plant database rates it for USDA zones 9a to 10b outdoors.',
+ diff:'Easy',keep:T(50),surv:'Brief dips to '+T(30),hum:'40–70%',light:'medium-bright',size:'Compact; no measured size found',pups:'Yes',guess:1,src:['ncsu','halB','lust']},
+{id:'mount-lewis',name:'‘Mount Lewis’',sci:'Platycerium bifurcatum ‘Mount Lewis’',kind:'Variant of the common staghorn',ev:1,par:['bifurcatum'],
+ look:['Long, narrow, hanging antler fronds','Raised veins along the fronds, the main clue','Shallow forks near the tips'],
+ from:'Named after Mount Lewis in Queensland, Australia. A 2021 study compared its shape and DNA and placed it with the common staghorn. Shops may still sell it as willinckii ‘Mount Lewis’. The same plant has been called ‘Venose Frond’.',
+ care:'Sources disagree about sun: most sellers say bright shade, while one grower gives it a lot of sun. Start in bright shade. That grower reports short dips to 30°F (−1°C); a seller says frost kills it, so do not rely on the lower figure.',
+ diff:'Easy to moderate',keep:T(50),surv:'Disputed; protect from frost',hum:'40–70%',light:'medium-bright',size:'2–3 ft (60–100 cm) wide',pups:'Not confirmed',guess:1,src:['afj','halL','klu']},
+{id:'kitshakoodiense',name:'×kitshakoodiense',sci:'Platycerium ×kitshakoodiense',kind:'Hybrid: crown staghorn × Ridley’s staghorn',ev:1,par:['coronarium','ridleyi'],
+ look:['Shields look more like Ridley’s staghorn','Hanging antler fronds look more like the crown staghorn','Often sold as ‘Mt Kitshakood’'],
+ from:'A hybrid of two closely related Thai species. In the first study, 8 of 1,000 young plants grown from spores turned out to be this cross. Spores from young plants did not grow, but after two years about half did. Kew accepts the name and lists it from Thailand.',
+ care:'A warm, humid plant for experienced growers. Sellers’ minimums range from 59 to 68°F (15 to 20°C), so aim for the warm end. Keep air moving, because the tight shields can rot.',
+ diff:'Challenging',keep:T(65),surv:'Not documented',hum:'60–80%',light:'medium-bright',size:'Not documented',pups:'Not documented',src:['acta','kewK','halK','orch']},
+{id:'ziesenhenne',name:'‘Ziesenhenne’',sci:'Platycerium ‘Ziesenhenne’',kind:'Cultivar; parent disputed',ev:2,par:['veitchii','bifurcatum'],
+ look:['Narrow, hanging antler fronds with long fingers','Quick to fill out: one grower says it covers a board in 3 to 4 years'],
+ from:'A grower’s blog calls it a silver elkhorn (veitchii) named after the begonia breeder Rudolph Ziesenhenne. Halling’s guide lists it under the common staghorn (bifurcatum) instead. We found nothing that settles it.',
+ care:'That grower keeps it between 40 and 90°F (4 and 32°C), in morning sun or dappled light all day, with a mild breeze.',
+ diff:'Easy',keep:T(40)+', per one grower',surv:'Not documented',hum:'Not documented; try 40–70%',light:'medium-bright',size:'Not documented',pups:'Yes, many',src:['zie','halB']},
+{id:'diversifolium',name:'‘Diversifolium’',sci:'Platycerium ‘Diversifolium’',kind:'Hybrid: common staghorn × Hill’s staghorn',ev:2,par:['bifurcatum','hillii'],
+ look:['Reported to grow larger than most Hill’s staghorns','We found no detailed description. Expect a look between its two parents'],
+ from:'Halling’s guide says later studies found it to be a cross of the common staghorn and Hill’s staghorn. The same guide notes that Roy Vail’s 1984 handbook listed it with ellisii instead.',
+ care:'Both likely parents are easy, so treat it like either one: bright shade, and a good soak when the moss is nearly dry.',
+ diff:'Easy',keep:T(50),surv:'Not documented',hum:'50–70%',light:'medium',size:'Larger than most Hill’s staghorns',pups:'Not documented; both parents make them',guess:1,src:['halB','halH']},
+{id:'sumbawense',name:'‘Sumbawense’',sci:'Platycerium sumbawense, now P. willinckii',kind:'Old name for a Java staghorn',ev:1,par:['willinckii'],
+ look:['Bright green antler fronds, 2–3 ft (60–90 cm) long','Clustered and fairly upright','Forks two or three times, with only a thin coat of tiny hairs'],
+ from:'From the island of Sumbawa in Indonesia. Kew treats the name as another name for the Java staghorn, so it is not really a cultivar. The description comes from a 1961 Florida paper.',
+ care:'Care for it like the Java staghorn: a little warmer and more humid than the common staghorn.',
+ diff:'Moderate',keep:T(55),surv:'Brief dips to '+T(45),hum:'50–80%',light:'medium-bright',size:'Fronds 2–3 ft (60–90 cm) long',pups:'Yes',guess:1,src:['kewS','fshs']},
+{id:'pygmy',name:'‘Pygmy’',sci:'Platycerium ‘Pygmy’',kind:'Dwarf trade name; parent unclear',ev:3,par:['willinckii'],
+ look:['No reliable description found','The name suggests a dwarf plant, but we found no measured size'],
+ from:'Halling’s guide lists a ‘Pygmaeum’ with the Java staghorn. We could not confirm that plants labelled ‘Pygmy’ are the same thing.',
+ care:'If yours looks like a small Java staghorn, use that care. Small plants dry out faster, so check the moss more often.',
+ diff:'Not documented',keep:T(55),surv:'Not documented',hum:'50–80%',light:'medium-bright',size:'Not documented',pups:'Not documented',guess:1,src:['halW']},
+{id:'cass-blue',name:'‘Cass Blue’',sci:'Platycerium ‘Cass Blue’',kind:'Trade name; parents unknown',ev:3,par:[],
+ look:['No reliable description found','Blue-grey colour in staghorns comes from a coat of fine hairs, so do not wipe it off'],
+ from:'We found nothing on this exact name. Several ‘Cass’ staghorns go back to Charles Lewis Cass, a grower near San Diego who began mixing spores around 1940. ‘Cass Blue’ may be one of them, but we could not confirm it.',
+ care:'',diff:'Not documented',keep:T(50),surv:'Not documented',hum:'40–70%',light:'medium-bright',size:'Not documented',pups:'Not documented',guess:2,src:['vail']},
+{id:'kitty-ann',name:'‘Kitty Ann’',sci:'Platycerium ‘Kitty Ann’',kind:'Trade name; parents unknown',ev:3,par:[],
+ look:['No reliable description found'],
+ from:'We searched and found no grower, paper or registry that explains this name.',
+ care:'',diff:'Not documented',keep:T(50),surv:'Not documented',hum:'40–70%',light:'medium-bright',size:'Not documented',pups:'Not documented',guess:2,src:[]},
+{id:'bloomingdale',name:'‘Bloomingdale’',sci:'Platycerium ‘Bloomingdale’',kind:'Trade name; parents unknown',ev:3,par:[],
+ look:['No reliable description found'],
+ from:'We searched and found no grower, paper or registry that explains this name.',
+ care:'',diff:'Not documented',keep:T(50),surv:'Not documented',hum:'40–70%',light:'medium-bright',size:'Not documented',pups:'Not documented',guess:2,src:[]}
+];
+const SAFE='Nobody has published care for this one. Start with these safe settings for easy staghorns, watch the new growth, and ask the seller which species it came from. The “Which staghorn do I have?” questions can help you find its closest relative.';
+$('#cvGrid').innerHTML=CV.map(c=>`<button class="card" type="button" data-cv="${c.id}"><div class="b"><h3>${c.name}</h3><span class="sci">${c.kind}</span><div class="chips"><span class="chip">${EV[c.ev]}</span><span class="chip">Keep above ${c.keep}</span></div></div></button>`).join('');
+function openCv(id,fromHash){
+ const c=CV.find(x=>x.id===id);if(!c)return;
+ const wasOpen=dlg.open;cur='cv-'+id;const i=CV.indexOf(c),pv=CV[(i+CV.length-1)%CV.length],nx=CV[(i+1)%CV.length];
+ const pa=c.par.map(p=>S.find(x=>x.id===p)),l=LIGHT[c.light],ps=pa.flatMap(p=>(PH[p.id]||[]).slice(0,pa.length>1?2:3).map(q=>({...q,p})));
+ $('#dlgIn').innerHTML=`<div class="dlg-head"><div><h2 id="dlgTitle">${c.name}</h2><i>${c.sci}</i><br>${c.kind}</div>${dlgX('Close cultivar page')}</div>
+ ${ps.length?`<p class="note cvnote"><b>These photos show the ${pa.length>1?(c.id==='ziesenhenne'?'possible parent species':'parent species'):c.ev===3?'likely parent species':'parent species'}</b>, not ${c.name} itself. We have no freely licensed photo we can confirm.</p>${gallery(ps.map(q=>({f:q.f,alt:q.p.common+', shown for comparison',c:q.p.common+'. '+q.c})))}`:`<p class="note cvnote"><b>No photo.</b> We have no freely licensed photo we can confirm as ${c.name}.</p>`}
+ <div class="dlg-body"><div><h3>How to recognise it</h3><ul>${c.look.map(x=>`<li>${x}</li>`).join('')}</ul><h3>Where it comes from</h3><p>${c.from}</p><h3>Care notes</h3><p>${c.care||SAFE}</p>${c.src.length?`<h3>Sources</h3><ul>${c.src.map(k=>`<li><a href="${SR[k][1]}">${SR[k][0]}</a></li>`).join('')}</ul>`:''}</div>
+ <div class="tag"><h3>Care tag</h3><dl><dt>Identity</dt><dd>${EV[c.ev]}</dd><dt>Difficulty</dt><dd>${c.diff}</dd><dt>Keep above</dt><dd>${c.keep}</dd><dt>Survives</dt><dd>${c.surv}</dd><dt>Humidity</dt><dd>${c.hum}</dd><dt>Light</dt><dd>${fc(l)}</dd><dt>Size</dt><dd>${c.size}</dd><dt>Pups</dt><dd>${c.pups}</dd></dl>${c.guess?`<small>${c.guess===2?'Temperature, humidity and light here are safe starting points, not facts about this plant.':'Some numbers are borrowed from the parent species, not measured on this plant.'}</small>`:''}</div></div>
+ ${pa.length?`<p class="cvpar">${pa.map(p=>`<button class="btn solid" type="button" data-sp="${p.id}">Open ${p.common}</button>`).join('')}</p>`:''}<nav class="dlg-foot" aria-label="Other cultivars"><button class="btn" type="button" data-cv="${pv.id}"><span aria-hidden="true">‹</span> ${pv.name}</button><button class="btn" type="button" data-cv="${nx.id}">${nx.name} <span aria-hidden="true">›</span></button></nav>`;
+ showDlg('cv-'+id,wasOpen,fromHash);
+}
 
 /* ---------- care ranges ---------- */
 const sel=$('#careSp');

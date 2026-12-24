@@ -1,6 +1,7 @@
 /* Builds staghorn ferns out of numbers: every species in the guide gets its own shape from FERN.KIND.
    One unit is one foot. +z points out of the board towards the viewer, +y is up. */
 (function(){
+if(!window.THREE)return;
 const V=THREE.Vector3,TAU=Math.PI*2;
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),lerp=(a,b,t)=>a+(b-a)*t,smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
 function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -273,6 +274,6 @@ function plant(id,o={}){
  if(o.board){const w=o.bw||Math.max(1.9,s.r*2.5+.5),h=o.bh||Math.max(2.5,s.r*2.5+1.1);P.board=board(w,h);P.moss=moss(s.r*1.16,Math.round(1100*res),R);P.moss.position.z=-.03;P.rope=rope(w,h,o.up||6);G.add(P.board,P.moss,P.rope);G.userData.bw=w;G.userData.bh=h}
  G.userData.parts=P;G.userData.S=st;G.userData.k=k;return G;
 }
-function dispose(o){o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material)m.material.dispose();if(m.customDepthMaterial)m.customDepthMaterial.dispose()})}
+function dispose(o){o.traverse(m=>{if(m.isInstancedMesh)m.dispose();if(m.geometry)m.geometry.dispose();if(m.material)m.material.dispose();if(m.customDepthMaterial)m.customDepthMaterial.dispose()})}
 window.FERN={KIND,plant,shared,stress,board,moss,rope,woodMat,rng,NOISE,clamp,lerp,smooth,dispose};
 })();

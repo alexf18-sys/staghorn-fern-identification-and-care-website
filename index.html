@@ -193,7 +193,7 @@ td:first-child{font-weight:700}
 /* calendar */
 .year{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}
 @media(max-width:700px){.year{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.year div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.year div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;overflow-wrap:break-word}
 .year b{font-family:"Familjen Grotesk",sans-serif;font-size:19px;display:block;margin-bottom:4px}
 
 
@@ -1001,7 +1001,11 @@ const Q=[
  {k:'shield',t:'What does the shield frond look like?',h:'The round frond pressed against the board.',o:[['lobed','Tall, with lobed or forked top'],['round','Low, round, plain'],['tall','Tall, wavy, no lobes'],['waffle','Waffle-like ridges'],['ball','Rolled into a veined ball'],['frill','Frilly fringe at its base']]}
 ];
 const st={get(k){try{return JSON.parse(localStorage.getItem('sg:'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('sg:'+k,JSON.stringify(v))}catch(e){}}};
-const ans=Object.assign({},st.get('ans')||{});
+/* Saved data can be old, damaged or changed by another tab, so only known values are taken from it.
+   It is written only when the visitor changes something, never while drawing. */
+const ans={};
+function loadAns(){const s=st.get('ans')||{};for(const q of Q)if(q.o.some(o=>o[0]===s[q.k]))ans[q.k]=s[q.k];else delete ans[q.k]}
+loadAns();
 
 function renderKey(){
  $('#keyForm').innerHTML=Q.map(q=>`<fieldset><legend>${q.t}</legend>${q.h?`<p class="hint">${q.h}</p>`:''}<div class="opts">${q.o.map(([v,l])=>`<button type="button" class="opt" data-k="${q.k}" data-v="${v}" aria-pressed="${ans[q.k]===v}">${svg(v)}${l}</button>`).join('')}</div></fieldset>`).join('');
@@ -1020,21 +1024,22 @@ function renderMatches(){
  $('#matchHead').textContent=n?'Closest matches':'Start answering to narrow it down';
  $('#prog').textContent=`${n} of ${Q.length} questions answered`;
  const j=$('#jump');j.hidden=!n;if(n)j.innerHTML=`<span>Top match: <b>${list[0].s.common}</b> ${Math.round(list[0].p*100)}%</span><span>See matches</span>`;
- st.set('ans',ans);
  $('#matches').innerHTML=list.map(({s,p})=>`<li><button class="match" type="button" data-id="${s.id}">${pic(first(s.id),'')}<span><b>${s.common}</b><small><i>Platycerium ${s.id}</i></small></span>${n?`<span class="pct">${Math.round(p*100)}%</span>`:''}</button></li>`).join('');
 }
-$('#keyForm').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b)return;const{k,v}=b.dataset;ans[k]===v?delete ans[k]:ans[k]=v;renderKey();renderMatches();});
-$('#resetKey').addEventListener('click',()=>{for(const k in ans)delete ans[k];renderKey();renderMatches();});
+$('#keyForm').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b)return;const{k,v}=b.dataset;ans[k]===v?delete ans[k]:ans[k]=v;st.set('ans',ans);renderKey();renderMatches();});
+$('#resetKey').addEventListener('click',()=>{for(const k in ans)delete ans[k];st.set('ans',ans);renderKey();renderMatches();});
 
 /* ---------- species grid ---------- */
 const F=['q','fDiff','fPup','hCold','hHum','hLight'];
-{const saved=st.get('filters')||{};F.forEach(k=>{if(saved[k]!=null)$('#'+k).value=saved[k]})}
+function loadFilters(){const s=st.get('filters')||{};F.forEach(k=>{const e=$('#'+k);e.value=typeof s[k]==='string'?s[k]:'';if(e.selectedIndex<0)e.value=''})}
+loadFilters();
 function fits(s,v){
  const c=+v.hCold,h=+v.hHum,li=+v.hLight,l=LIGHT[s.light];
  return (!c||(c===35?s.surv<=32:c===45?s.surv<=40:s.keep<=c))&&(!h||s.hum[0]<=h)&&(!li||(l[0]<=li&&li<=l[1]+1000));
 }
+const readFilters=()=>Object.fromEntries(F.map(k=>[k,$('#'+k).value])),saveGrid=()=>{st.set('filters',readFilters());renderGrid()};
 function renderGrid(){
- const v={};F.forEach(k=>v[k]=$('#'+k).value);st.set('filters',v);
+ const v=readFilters();
  const q=v.q.trim().toLowerCase();
  const L=S.filter(s=>(!q||[s.id,s.common,s.origin,s.care,s.habitat,...s.look].join(' ').toLowerCase().includes(q))&&(!v.fDiff||s.diff==v.fDiff)&&(!v.fPup||s.pups===2||(v.fPup==='y')==!!s.pups)&&fits(s,v));
  const any=F.some(k=>v[k]);
@@ -1042,15 +1047,15 @@ function renderGrid(){
  $('#clearF').hidden=!any;
  $('#grid').innerHTML=L.length?L.map(s=>`<button class="card" type="button" data-id="${s.id}"><div class="ph">${pic(first(s.id),s.common)}</div><div class="b"><h3>${s.common}</h3><span class="sci">Platycerium ${s.id}</span><div class="chips"><span class="chip e${s.diff}">${DIFF[s.diff]}</span><span class="chip">Keep above ${T(s.keep)}</span><span class="chip">${s.hum[0]}–${s.hum[1]}% humidity</span><span class="chip">${['No pups','Makes pups','Pups unclear'][s.pups]}</span></div></div></button>`).join(''):`<div class="empty"><p><b>No species match all of those.</b> The coldest-night and air settings rule out the most. Try loosening one, or clear them all.</p><button class="btn" type="button" data-clear>Clear all filters</button></div>`;
 }
-F.forEach(id=>$('#'+id).addEventListener('input',renderGrid));
-document.addEventListener('click',e=>{if(e.target.closest('#clearF,[data-clear]')){F.forEach(k=>$('#'+k).value='');renderGrid();$('#q').focus()}});
+F.forEach(id=>$('#'+id).addEventListener('input',saveGrid));
+document.addEventListener('click',e=>{if(e.target.closest('#clearF,[data-clear]')){F.forEach(k=>$('#'+k).value='');saveGrid();$('#q').focus()}});
 
 /* ---------- dialog ---------- */
 const dlg=$('#dlg');
-let cur=null,pushed=false;
+let cur=null,pushed=false,leaving=null; /* leaving: true while history.back() is on its way, or the hash to open after it */
 const dlgX=label=>`<button class="x" type="button" id="dlgX" aria-label="${label}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>`;
 const gallery=ps=>ps.length?`<div class="gallery" id="gal" tabindex="0" aria-label="Photos">${ps.map(p=>`<figure><img src="${esc(p.f)}" alt="${esc(p.alt)}" loading="lazy"><figcaption>${esc(p.c)}</figcaption></figure>`).join('')}</div>${ps.length>1?`<div class="gnav"><button class="btn" type="button" data-g="-1">Previous photo</button><button class="btn" type="button" data-g="1">Next photo</button></div>`:''}`:'';
-const fc=l=>`${l[0].toLocaleString()}–${l[1].toLocaleString()} fc (${Math.round(l[0]*10.76/1000)}k–${Math.round(l[1]*10.76/1000)}k lux)`;
+const fc=l=>`${l[0].toLocaleString('en-US')}–${l[1].toLocaleString('en-US')} fc (${Math.round(l[0]*10.76/1000)}k–${Math.round(l[1]*10.76/1000)}k lux)`;
 function openSp(id,fromHash){
  const s=S.find(x=>x.id===id);if(!s)return;
  const wasOpen=dlg.open;cur=id;const i=S.indexOf(s),pv=S[(i+S.length-1)%S.length],nx=S[(i+1)%S.length];
@@ -1065,7 +1070,7 @@ function openSp(id,fromHash){
 function showDlg(hash,wasOpen,fromHash){
  if(!wasOpen)dlg.showModal();
  dlg.scrollTop=0;$('#dlgIn').scrollTop=0;
- if(!fromHash){if(wasOpen){try{history.replaceState(null,'','#'+hash)}catch(e){}}else{pushed=true;location.hash=hash}}
+ if(!fromHash){if(wasOpen||pushed){try{history.replaceState(null,'','#'+hash)}catch(e){}}else{pushed=true;if(leaving)leaving=hash;else location.hash=hash}}
  dlg.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>openSp(b.dataset.sp));
  dlg.querySelectorAll('[data-cv]').forEach(b=>b.onclick=()=>openCv(b.dataset.cv));
  $('#dlgX').onclick=()=>dlg.close();
@@ -1073,9 +1078,10 @@ function showDlg(hash,wasOpen,fromHash){
  const g=$('#gal');if(g)g.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();g.scrollBy({left:(e.key==='ArrowRight'?1:-1)*g.clientWidth*.8,behavior:'smooth'})}};
 }
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
-dlg.addEventListener('close',()=>{cur=null;if(/^#(sp|cv)-/.test(location.hash)){if(pushed){pushed=false;history.back()}else{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}});
+dlg.addEventListener('close',()=>{if(dlg.open)return; /* late news: the next page is already open */
+ cur=null;if(leaving){leaving=true;pushed=false;return}if(/^#(sp|cv)-/.test(location.hash)){if(pushed){pushed=false;leaving=true;history.back()}else{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}});
 document.addEventListener('click',e=>{const b=e.target.closest('.card,.match');if(b)b.dataset.cv?openCv(b.dataset.cv):openSp(b.dataset.id)});
-function route(){const h=location.hash.slice(1);if(h.startsWith('pb-')){if(dlg.open){pushed=false;dlg.close()}openPB(h.slice(3));return}if(h.startsWith('sp-')){const id=h.slice(3);if(id!==cur)openSp(id,true)}else if(h.startsWith('cv-')){if(h!==cur)openCv(h.slice(3),true)}else if(dlg.open){pushed=false;dlg.close()}}
+function route(){if(leaving){const n=leaving;leaving=null;if(n!==true){location.hash=n;return}}const h=location.hash.slice(1);if(h.startsWith('pb-')){if(dlg.open){pushed=false;dlg.close()}openPB(h.slice(3));return}if(h.startsWith('sp-')){const id=h.slice(3);if(id!==cur)openSp(id,true)}else if(h.startsWith('cv-')){if(h!==cur)openCv(h.slice(3),true)}else if(dlg.open){pushed=false;dlg.close()}}
 addEventListener('hashchange',route);
 
 /* ---------- cultivars and hybrids ----------
@@ -1176,12 +1182,12 @@ function renderRanges(){
  $('#ranges').innerHTML=`
  <div class="range"><h3>Temperature <span>Keep above ${T(s.keep)}; ideal 60–80°F (16–27°C)</span></h3>${bar(20,100,[[20,s.surv,'bad','Damage'],[s.surv,s.keep,'ok','Short dips'],[s.keep,Math.max(s.keep,60),'ok',''],[Math.max(s.keep,60),80,'best','Ideal'],[80,95,'ok','Shade + water'],[95,100,'bad','Stress']],['20°F','40°F','60°F','80°F','100°F'])}</div>
  <div class="range"><h3>Humidity <span>${s.hum[0]}–${s.hum[1]}% relative humidity</span></h3>${bar(0,100,[[0,s.hum[0]-10<0?0:s.hum[0]-10,'bad','Too dry'],[Math.max(0,s.hum[0]-10),s.hum[0],'ok',''],[s.hum[0],s.hum[1],'best','Ideal'],[s.hum[1],100,'ok','']],['0%','25%','50%','75%','100%'])}<p class="note">Heated homes in winter are often much drier than this. Easy species cope; a humidifier helps the tropical ones.</p></div>
- <div class="range"><h3>Light <span>${l[0].toLocaleString()}–${l[1].toLocaleString()} foot-candles, bright shade</span></h3>${bar(0,4000,[[0,300,'bad','Too dark'],[300,l[0],'ok',''],[l[0],l[1],'best','Ideal'],[l[1],Math.min(l[1]+1000,4000),'ok','Brighter'],[Math.min(l[1]+1000,4000),4000,'bad','Scorch']],['0','1,000','2,000','3,000','4,000 fc'])}<p class="note">The University of Florida suggests about 600–2,000 fc, like dappled light under a covered porch. Full summer sun is roughly 10,000 fc. Under a grow light, 12–14 hours a day at about 100–250 PPFD is a sensible start (our estimate from general fern figures; no staghorn study exists).</p></div>`;
+ <div class="range"><h3>Light <span>${l[0].toLocaleString('en-US')}–${l[1].toLocaleString('en-US')} foot-candles, bright shade</span></h3>${bar(0,4000,[[0,300,'bad','Too dark'],[300,l[0],'ok',''],[l[0],l[1],'best','Ideal'],[l[1],Math.min(l[1]+1000,4000),'ok','Brighter'],[Math.min(l[1]+1000,4000),4000,'bad','Scorch']],['0','1,000','2,000','3,000','4,000 fc'])}<p class="note">The University of Florida suggests about 600–2,000 fc, like dappled light under a covered porch. Full summer sun is roughly 10,000 fc. Under a grow light, 12–14 hours a day at about 100–250 PPFD is a sensible start (our estimate from general fern figures; no staghorn study exists).</p></div>`;
 }
 sel.addEventListener('input',renderRanges);
 function conv(){const v=+$('#fc').value||0,u=$('#fcUnit').value;const fc=u==='fc'?v:v/10.76;
  const verdict=fc<300?'too dark for a staghorn':fc<600?'low; growth will be slow':fc<=2000?'good for most staghorns':fc<=3500?'bright; fine for silver species like veitchii':'too strong without shade';
- $('#fcOut').textContent=`${u==='fc'?Math.round(v*10.76).toLocaleString()+' lux':Math.round(fc).toLocaleString()+' fc'}: ${verdict}`;}
+ $('#fcOut').textContent=`${u==='fc'?Math.round(v*10.76).toLocaleString('en-US')+' lux':Math.round(fc).toLocaleString('en-US')+' fc'}: ${verdict}`;}
 ['#fc','#fcUnit'].forEach(id=>$(id).addEventListener('input',conv));
 
 /* ---------- spores by species ---------- */
@@ -1544,7 +1550,7 @@ $('#credits').innerHTML=CREDITS.concat(Object.entries(PHS).filter(([k,v])=>v.f.s
 
 /* ---------- in depth ---------- */
 const SPS={tips:'Tips of lobes',fork:'At the forks',two:'Two per frond',disc:'Separate spore lobes',patch:'One big patch'};
-$('#allTable').innerHTML=S.map(s=>{const l=LIGHT[s.light];return `<tr><td><button class="linkish" type="button" data-open="${s.id}"><i>P. ${s.id}</i></button><br><small>${s.common}</small></td><td>${{B:'Common group',M:'Asian giants',F:'Africa & Americas'}[s.grp]}</td><td>${['No','Yes','Unclear'][s.pups]}</td><td>${SPS[s.spore]}</td><td>${T(s.keep)}</td><td>${s.hum[0]}–${s.hum[1]}%</td><td>${l[0].toLocaleString()}–${l[1].toLocaleString()}</td><td>${DIFF[s.diff]}</td><td>${s.conf===1?'University / botanical':'Growers'}</td></tr>`}).join('');
+$('#allTable').innerHTML=S.map(s=>{const l=LIGHT[s.light];return `<tr><td><button class="linkish" type="button" data-open="${s.id}"><i>P. ${s.id}</i></button><br><small>${s.common}</small></td><td>${{B:'Common group',M:'Asian giants',F:'Africa & Americas'}[s.grp]}</td><td>${['No','Yes','Unclear'][s.pups]}</td><td>${SPS[s.spore]}</td><td>${T(s.keep)}</td><td>${s.hum[0]}–${s.hum[1]}%</td><td>${l[0].toLocaleString('en-US')}–${l[1].toLocaleString('en-US')}</td><td>${DIFF[s.diff]}</td><td>${s.conf===1?'University / botanical':'Growers'}</td></tr>`}).join('');
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openSp(b.dataset.open)});
 $('#groups').innerHTML=Object.entries(GRP).map(([k,t])=>`<div class="fact"><h3>${t}</h3><p>${S.filter(s=>s.grp===k).map(s=>s.common+' (<i>'+s.id+'</i>)').join(', ')}</p></div>`).join('');
 const M=[
@@ -1680,15 +1686,17 @@ function renderUS(){
  <p class="usair"><b>Air:</b> ${dry?'Usually dry. Pick silver elkhorn, common staghorn or moosehorn, water more often, and hang plants out of hot wind.':air==='m'?'Dry in some seasons or areas. Water more often in dry spells, and use a humidifier indoors in winter.':'Usually humid enough outdoors. Indoor heating in winter dries the air, so water a bit more often then.'}</p>
  ${USNOTE[usSt]?`<p class="usnote">${USNOTE[usSt]}</p>`:''}`;
 }
-function pickUS(st,z){usSt=st||null;usZone=z||null;$('#usSel').value=usSt||'';
+function pickUS(st,z,save=true){usSt=st||null;usZone=z||null;$('#usSel').value=usSt||'';
  for(const p of $('#usmap').children)p.classList.toggle('on',p.dataset.st===usSt);
- st&&st.length&&(()=>{try{localStorage.setItem('sg:us',st)}catch(e){}})();renderUS()}
+ if(save)try{usSt?localStorage.setItem('sg:us',usSt):localStorage.removeItem('sg:us')}catch(e){}renderUS()}
 $('#usmap').addEventListener('click',e=>{const p=e.target.closest('[data-st]');if(p){pickUS(p.dataset.st);if(matchMedia('(max-width:900px)').matches)$('#usOut').scrollIntoView({block:'start'})}});
 $('#usmap').addEventListener('keydown',e=>{const p=e.target.closest('[data-st]');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickUS(p.dataset.st)}});
 $('#usSel').addEventListener('change',e=>pickUS(e.target.value));
 $('#usOut').addEventListener('click',e=>{const b=e.target.closest('[data-zone]');if(b)pickUS(usSt,b.dataset.zone)});
-let usSaved=null;try{usSaved=localStorage.getItem('sg:us')}catch(e){}
-pickUS(USZ[usSaved]?usSaved:null);
+function loadUS(){let s=null;try{s=localStorage.getItem('sg:us')}catch(e){}pickUS(Object.hasOwn(USZ,s)?s:null,null,false)}
+loadUS();
+/* the guide is open in another tab too: follow its changes, so neither tab wipes the other's */
+addEventListener('storage',e=>{if(e.key==='sg:ans'){loadAns();renderKey();renderMatches()}else if(e.key==='sg:filters'){loadFilters();renderGrid()}else if(e.key==='sg:us')loadUS()});
 
 /* ---------- shared with js/scenes.js ---------- */
 window.SG={S,PB,LIGHT,T,esc,names:Object.fromEntries(Object.entries(USP).map(([k,v])=>[k,v.n])),warm:k=>zMin(USZ[k][1])};

@@ -59,7 +59,8 @@ let raf=0,last=0,slow=0,cnt=0;
 function wake(){if(!raf){last=performance.now();raf=requestAnimationFrame(loop)}}
 function loop(now){raf=0;const raw=(now-last)/1000,dt=Math.min(window.SG_KEEP?.3:.05,raw);last=now;let on=0;
  for(const s of stages){if(!s.vis)continue;const live=!paused||s.dirty||now<(s.settle||0);if(!live)continue;on++;s.dirty=false;s.frame(paused?1:dt)}
- if(on&&!document.hidden&&!window.SG_KEEP){slow+=raw;if(++cnt>=45||slow>2.5){const a=slow/cnt;cnt=slow=0;if(a>.03&&quality>.62){quality*=.82;GW=GH=0}else if(a>.05&&R3.shadowMap.enabled){R3.shadowMap.enabled=false;for(const s of stages)s.key.castShadow=false}else if(a>.09&&!paused)setPaused(true)}}
+ /* a gap of seconds is a hidden tab or a sleeping computer, not a slow one */
+ if(raw>5)cnt=slow=0;else if(on&&!document.hidden&&!window.SG_KEEP){slow+=raw;if(++cnt>=45||slow>2.5){const a=slow/cnt;cnt=slow=0;if(a>.03&&quality>.62){quality*=.82;GW=GH=0}else if(a>.05&&R3.shadowMap.enabled){R3.shadowMap.enabled=false;for(const s of stages)s.key.castShadow=false}else if(a>.09&&!paused)setPaused(true)}}
  if(on)raf=requestAnimationFrame(loop)}
 const pb=$('#pause3d');
 function setPaused(p){paused=p;pb.setAttribute('aria-label',pb.title=p?'Play motion':'Pause motion');$('path',pb).setAttribute('d',p?'M7 5l12 7-12 7z':'M7 5h4v14H7zM13 5h4v14h-4z');stages.forEach(s=>s.poke())}
@@ -182,7 +183,7 @@ const setHi=(P,k,dt)=>{const w={fronds:P.fronds,shield:P.shield,old:P.old};for(c
  const WET=[[12,'Bone dry for weeks'],[36,'Dry'],[70,'Nearly dry, time to soak'],[90,'Damp'],[101,'Soggy all the time']];
  function read(){
   const s=SP.find(x=>x.id===sel.value),[l,t,h,w]=F.map(i=>+i.value),lx=fc(l),[lo,hi]=LIGHT[s.light],notes=[],g={uDroop:0,uCurl:0,uBrown:0,uYellow:0,uBleach:0,uBlack:0,uFrost:0};let bad=0;const say=(n,k,tx)=>{bad=Math.max(bad,n);notes.push([n,k,tx])};
-  $('#labLightV').textContent=lx.toLocaleString()+' foot-candles';$('#labTempV').textContent=T(t);$('#labHumV').textContent=h+'%';$('#labWetV').textContent=WET.find(x=>w<=x[0])[1];
+  $('#labLightV').textContent=lx.toLocaleString('en-US')+' foot-candles';$('#labTempV').textContent=T(t);$('#labHumV').textContent=h+'%';$('#labWetV').textContent=WET.find(x=>w<=x[0])[1];
   if(lx<lo*.5){say(1,'Too dark','Growth slows and new fronds come in thin and pale. Move it nearer a window or add a grow light.');g.uYellow=.42;g.uCurl=.35;g.uDroop=.16}else if(lx<lo)say(0,'A bit dim','It will live, but grow slowly.');else if(lx<=hi)say(0,'Light is right','Bright shade, no hot direct sun.');else if(lx<=hi*2){say(1,'Getting harsh','Watch for pale, washed-out patches. Filter the midday sun.');g.uBleach=.45}else{say(2,'Sunburn','Bleached patches turn brown and never heal. Move it into bright shade.');g.uBleach=1}
   if(t<s.surv){say(2,'Freezing damage',`Below about ${T(s.surv)} this one can die. Bring it in now.`);g.uFrost=1;g.uBlack=clamp((s.surv-t)/22+.12,0,.55);g.uDroop+=.55}else if(t<s.keep)say(1,'Too cold for comfort',`Keep it above ${T(s.keep)}. It copes with this only for a short time.`),g.uFrost=.12;else if(t<=85)say(0,'Temperature is fine','60 to 80°F (16 to 27°C) is the sweet spot.');else{say(1,'Hot','Give shade and moving air, and check the moss more often.');g.uDroop+=.2;g.uCurl+=.2}
   if(h<s.hum[0]-12){say(1,'Air is very dry','Frond tips crisp up. A humidifier helps; misting barely does.');g.uBrown=.42}else if(h<s.hum[0]){say(0,'Air is a little dry','Water a bit more often.');g.uBrown=.18}else say(0,'Humidity is fine',`This one likes ${s.hum[0]} to ${s.hum[1]}%.`);
